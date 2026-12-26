@@ -20,6 +20,19 @@ dotnet test
 ATIF_CORPUS=../keaton/corpus dotnet test --filter CorpusTests   # real sessions, where there are some
 ```
 
+## CI and releasing
+
+- `.github/workflows/ci.yml`: every push to `main` and every pull request builds (warnings are errors), runs
+  the tests against the submodule, and packs; the package is an artifact of the run.
+- `.github/workflows/publish.yml`: pushing a tag `v<version>` (`v0.1.0-alpha.1`) builds, tests, packs that
+  version and pushes it and its symbols to nuget.org. The tag is the version; `<Version>` in the csproj is
+  only what a local pack is called.
+- It signs in by nuget.org Trusted Publishing (OIDC), so no API key is stored. That needs, once: a policy on
+  nuget.org (owner `breitreiter`, repository `atif_net`, workflow file `publish.yml`, no environment), and a
+  repository secret `NUGET_USER` holding the nuget.org profile name. A new policy lapses if nothing is
+  published within 7 days, and can be restarted.
+- A version on nuget.org cannot be replaced or truly deleted, only unlisted. Tag with that in mind.
+
 ## Structure
 
 Flat: the library at the root, one file a responsibility, tests in `Atif.Net.Tests/`.
