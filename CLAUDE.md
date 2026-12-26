@@ -33,6 +33,12 @@ ATIF_CORPUS=../keaton/corpus dotnet test --filter CorpusTests   # real sessions,
   published within 7 days, and can be restarted.
 - A version on nuget.org cannot be replaced or truly deleted, only unlisted. Tag with that in mind.
 
+## To do
+
+- Both workflows use `actions/checkout@v4`, `actions/setup-dotnet@v4` and (CI) `actions/upload-artifact@v4`,
+  which target Node 20. GitHub runs them on Node 24 with a deprecation warning (seen on the publish run,
+  2026-12-26). Move each to its current major, and check the run is clean of the warning.
+
 ## Structure
 
 Flat: the library at the root, one file a responsibility, tests in `Atif.Net.Tests/`.
