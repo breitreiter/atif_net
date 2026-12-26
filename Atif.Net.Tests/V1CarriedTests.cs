@@ -50,6 +50,57 @@ public class V1CarriedTests
         Assert.Equal([true, false, true, true], actions.Select(a => a.HadV1Result()));
     }
 
+    // Review finding R9: a result nobody asked for that held nothing was told apart from no result at all.
+    [Theory]
+    [InlineData("{}", null)]
+    [InlineData("""{"source_call_id": "gone"}""", "gone")]
+    [InlineData("""{"content": ""}""", null)]
+    public void An_empty_result_nobody_asked_for_is_still_a_result_before_and_after_a_save(string result, string? named)
+    {
+        var document = V1Trajectory.Parse("""
+            {"schema_version": "ATIF-v1.7", "session_id": "s", "agent": {"name": "a", "version": "1"}, "steps": [
+              {"step_id": 1, "source": "agent", "message": "", "observation": {"results": [RESULT]}}]}
+            """.Replace("RESULT", result)).Upgrade();
+        using var saved = new MemoryStream();
+        document.Save(saved);
+        saved.Position = 0;
+
+        foreach (var read in new[] { document, AtifTrajectoriesDocument.Load(saved) })
+        {
+            var action = Assert.Single(read.Trajectories.Single().Steps.Single().Actions!);
+            Assert.True(action.IsV1UnaskedResult());
+            Assert.True(action.HadV1Result());
+            Assert.Equal(named, action.V1CallId());
+        }
+    }
+
+    [Fact]
+    public void An_action_that_says_it_was_not_made_for_a_result_is_an_unanswered_call()
+    {
+        var action = new AtifAction
+        {
+            ActionId = "c",
+            Extensions = new() { [V1Carried.Namespace] = new System.Text.Json.Nodes.JsonObject { ["synthetic_observation"] = false } },
+        };
+
+        Assert.False(action.IsV1UnaskedResult());
+        Assert.False(action.HadV1Result());
+        Assert.Equal("c", action.V1CallId());
+    }
+
+    // Review finding R11: the id and the result fall back to the action's own, so they answer for v2 as well.
+    [Fact]
+    public void An_action_written_as_v2_answers_with_its_own_id_and_output()
+    {
+        var action = new AtifAction { ActionId = "v2", Output = [ContentPart.OfText("ok")] };
+
+        Assert.Equal("v2", action.V1CallId());
+        Assert.True(action.HadV1Result());
+        Assert.Null(action.V1());
+        Assert.Null(action.V1ResultExtra());
+        Assert.False(new AtifAction { ActionId = "v2" }.HadV1Result());
+    }
+
     [Fact]
     public void A_document_written_as_v2_carries_nothing()
     {

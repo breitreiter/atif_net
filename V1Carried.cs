@@ -4,7 +4,9 @@ namespace Atif.Net;
 
 /// <summary>
 /// What the upgrade from ATIF v1 kept that v2 has no field for, read back from the
-/// <c>com.harborframework.v1</c> extension. All of it is null on a document that was written as v2.
+/// <c>com.harborframework.v1</c> extension. The extras are null on a document that was written as v2.
+/// <see cref="V1CallId"/> and <see cref="HadV1Result"/> fall back to the action's own id and output, so one
+/// reader serves both; they answer for a v2 action too, and so do not show that a document came from v1.
 /// </summary>
 public static class V1Carried
 {
@@ -37,9 +39,11 @@ public static class V1Carried
 
     /// <summary>
     /// Whether the v1 tool call this action was had an observation result, even one with no content. An action
-    /// with no output and none of the upgrade's marks of a result is a call nothing answered.
+    /// with no output and none of the upgrade's marks of a result is a call nothing answered. An action made to
+    /// hold a result nobody asked for is one, whatever it held.
     /// </summary>
-    public static bool HadV1Result(this AtifAction action) => action.Output is not null || action.V1() is { } kept && ResultMarks.Any(kept.ContainsKey);
+    public static bool HadV1Result(this AtifAction action) =>
+        action.Output is not null || action.IsV1UnaskedResult() || action.V1() is { } kept && ResultMarks.Any(kept.ContainsKey);
 
     /// <summary>True for an action the upgrade made to hold a v1 result that answered no tool call.</summary>
     public static bool IsV1UnaskedResult(this AtifAction action) => action.V1()?["synthetic_observation"] is JsonValue made && made.TryGetValue<bool>(out var yes) && yes;

@@ -12,6 +12,7 @@
 
     <PackageId>Atif.Net</PackageId>
     <Version>0.1.0-alpha.2</Version>
+    <PackageReleaseNotes>Breaking: Atif.Net.Action is now Atif.Net.AtifAction. Update explicit type references and rebuild every dependent assembly, including libraries that use Step.Actions or TrajectoryEvent.Action. The ATIF JSON field names are unchanged. New: V1Carried reads back what the upgrade from ATIF v1 kept (V1Extra, V1CallExtra, V1ResultExtra, V1CallId, HadV1Result, IsV1UnaskedResult).</PackageReleaseNotes>
     <Authors>breitreiter</Authors>
     <Description>A community .NET SDK for the Agent Trajectory Interchange Format (ATIF): reads and writes ATIF v2.0, reads v1.x and upgrades it to v2.0, and fills a document's derived fields. Not an official Harbor SDK.</Description>
     <PackageTags>atif;agent;trajectory;harbor;evals;llm</PackageTags>

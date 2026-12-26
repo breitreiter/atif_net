@@ -15,6 +15,13 @@ dotnet add package Atif.Net --prerelease
 
 .NET 10. Trimmable and AOT-safe: JSON goes through `System.Text.Json` source generation, with no reflection.
 
+## Upgrading from 0.1.0-alpha.1
+
+0.1.0-alpha.2 renames `Atif.Net.Action` to `Atif.Net.AtifAction`, since `System.Action` is in scope in every
+C# file. Update explicit type references and rebuild every assembly that uses the package, including
+libraries that only touch `Step.Actions` or `TrajectoryEvent.Action`: an assembly built against alpha.1 fails
+at run time against alpha.2. The ATIF JSON field names are unchanged.
+
 ## Read
 
 ```csharp
@@ -72,7 +79,8 @@ foreach (var step in trajectory.Steps)
 
 A v1 result that answered no tool call becomes an action of its own; `action.IsV1UnaskedResult()` tells it
 from a call. `action.V1CallId()` is the id v1 knew a call by, and `action.HadV1Result()` says whether
-anything answered it, even with nothing.
+anything answered it, even with nothing. Both fall back to the action's own id and output, so they answer
+for a document written as v2 too.
 
 ATIF's action is `AtifAction` here, since `System.Action` is in scope in every C# file.
 
