@@ -10,7 +10,8 @@ public sealed class AtifWriter(Stream stream, bool leaveOpen = false) : IDisposa
 
     bool _started;
 
-    public static AtifWriter Create(string path) => new(File.Create(path));
+    /// <summary>Creates the file, or empties it. A reader may open it while it is being written.</summary>
+    public static AtifWriter Create(string path) => new(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read));
 
     /// <summary>Starts an events stream: the header a writer must give before anything else.</summary>
     public static MetaRecord EventsHeader(DateTimeOffset? createTime = null) => Header("events", createTime);

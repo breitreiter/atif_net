@@ -13,6 +13,7 @@ public sealed class AtifReader : IDisposable
     const string CurrentVersion = "ATIF-v2.0";
 
     readonly StreamReader _reader;
+    readonly Stream _unzipped;
     readonly List<Finding> _findings = [];
     string? _line;
     int _lineNumber;
@@ -22,12 +23,30 @@ public sealed class AtifReader : IDisposable
     /// <summary>The document's header. Made up, as the spec allows, for an events stream that has none.</summary>
     public DocumentMeta Meta { get; }
 
+    /// <summary>Fields on the header's record, beside <c>meta</c>, that this version does not know. Kept so they can be written back.</summary>
+    public Dictionary<string, JsonElement>? MetaEnvelopeUnknownFields { get; }
+
     public IReadOnlyList<Finding> Findings => _findings;
 
     public AtifReader(Stream stream, bool leaveOpen = false)
     {
-        _reader = new StreamReader(Unzipped(stream), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), detectEncodingFromByteOrderMarks: false, leaveOpen: leaveOpen);
+        _unzipped = Unzipped(stream, leaveOpen);
+        _reader = new StreamReader(_unzipped, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), detectEncodingFromByteOrderMarks: false, leaveOpen: leaveOpen);
 
+        // Whoever called has nothing to dispose if this throws, so what was opened is closed here.
+        try
+        {
+            (Format, Meta, MetaEnvelopeUnknownFields) = Header();
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    (AtifFormat, DocumentMeta, Dictionary<string, JsonElement>?) Header()
+    {
         var first = NextLine() ?? throw new AtifFormatException("invalid-document-framing", "The document is empty.");
         if (first.StartsWith('\uFEFF'))
         {
@@ -35,26 +54,32 @@ public sealed class AtifReader : IDisposable
             _findings.Add(new("reader-stripped-bom", Severity.Info, "A byte order mark at the start was dropped.", 1));
         }
 
-        Format = AtifFormatDetection.Detect(first, out var parsed);
+        var format = AtifFormatDetection.Detect(first, out var parsed);
         using (parsed)
         {
-            if (Format == AtifFormat.V1) { Meta = new(); _line = first; return; }
+            if (format == AtifFormat.V1)
+            {
+                _line = first;
+                return (format, new(), null);
+            }
 
             if (parsed!.RootElement.GetProperty("type").GetString() == "meta")
             {
-                Meta = ((MetaRecord)Record(parsed.RootElement, "meta", 1)!).Meta;
+                var header = (MetaRecord)Record(parsed.RootElement, "meta", 1)!;
                 _line = NextLine();
+                return (format, header.Meta, header.UnknownFields);
             }
-            else
-            {
-                Meta = new() { SchemaVersion = CurrentVersion, DocumentType = "events" };
-                _findings.Add(new("reader-headerless-stream", Severity.Info, "The events stream has no meta record; one was assumed.", 1));
-                _line = first;
-            }
+
+            _findings.Add(new("reader-headerless-stream", Severity.Info, "The events stream has no meta record; one was assumed.", 1));
+            _line = first;
+            return (format, new() { SchemaVersion = CurrentVersion, DocumentType = "events" }, null);
         }
     }
 
-    public static AtifReader Open(string path) => new(File.OpenRead(path));
+    /// <summary>Opens a file for reading, and lets a writer that has it open go on writing: a live events stream can be read along.</summary>
+    public static AtifReader Open(string path) => new(OpenShared(path));
+
+    internal static FileStream OpenShared(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
     /// <summary>Everything from line 1 on, unread: a v1 document is not read by the line.</summary>
     internal string RestOfText() => _line + "\n" + _reader.ReadToEnd();
@@ -96,7 +121,12 @@ public sealed class AtifReader : IDisposable
         }
     }
 
-    public void Dispose() => _reader.Dispose();
+    public void Dispose()
+    {
+        _reader.Dispose();
+        // A gzip wrapper is ours to close even when the stream under it is the caller's.
+        if (_unzipped is GZipStream) _unzipped.Dispose();
+    }
 
     JsonDocument? Parse(string line, int number, bool last)
     {
@@ -111,8 +141,20 @@ public sealed class AtifReader : IDisposable
 
     static AtifRecord? Record(JsonElement root, string type, int number)
     {
-        try { return AtifJson.Read(root, type); }
+        AtifRecord? record;
+        try { record = AtifJson.Read(root, type); }
         catch (JsonException e) { throw new AtifFormatException("schema-violation", $"The {type} record is not of the shape ATIF gives it: {e.Message}", number, e); }
+
+        // JSON null where an object or a list item must be reads without complaint, and would fail later as a null reference.
+        var payload = record switch
+        {
+            MetaRecord r => r.Meta, EventRecord r => r.Event, StepRecord r => r.Step, ExtensionRecord r => r.Extension,
+            _ => (object)true,
+        };
+        if (payload is null) throw new AtifFormatException("schema-violation", $"The {type} record's '{type}' is null.", number);
+        if (record is not null && AtifJson.NullItem(root, AtifJson.OpaqueKeys) is { } where)
+            throw new AtifFormatException("schema-violation", $"The {type} record has a null in the list at {where}.", number);
+        return record;
     }
 
     string? NextLine()
@@ -123,12 +165,12 @@ public sealed class AtifReader : IDisposable
     }
 
     // gzip is told by its first two bytes, which needs a stream that can go back: a pipe is read as it is.
-    static Stream Unzipped(Stream stream)
+    static Stream Unzipped(Stream stream, bool leaveOpen)
     {
         if (!stream.CanSeek) return stream;
         var start = stream.Position;
         int a = stream.ReadByte(), b = stream.ReadByte();
         stream.Position = start;
-        return a == 0x1f && b == 0x8b ? new GZipStream(stream, CompressionMode.Decompress) : stream;
+        return a == 0x1f && b == 0x8b ? new GZipStream(stream, CompressionMode.Decompress, leaveOpen) : stream;
     }
 }

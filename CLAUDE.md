@@ -91,6 +91,18 @@ Flat: the library at the root, one file a responsibility, tests in `Atif.Net.Tes
   to `JsonNode`.
 - The v1 reader does not validate either: `v1/invalid` cases may read and upgrade.
 - The reader does not validate. An invalid document may read; it may fail only with `AtifFormatException`.
+  What makes that true for nulls: `AtifReader.Record` and `V1Trajectory.Parse` refuse a null payload and a
+  null item in any list outside the opaque fields (`AtifJson.NullItem`), before anything dereferences one.
+  A list of a later minor's that holds a null on purpose would be refused too; none is known.
+- **A record's own unknown fields live beside its payload in a document**: `MetaEnvelopeUnknownFields`,
+  `TrajectoryWithSteps.EnvelopeUnknownFields`, and `Step.EnvelopeUnknownFields` (`[JsonIgnore]`, on the step
+  so it moves with it). `Records()` puts them back. The round-trip tests go through the streaming reader and
+  never saw this path; `ReviewRegressionTests` does.
+- **Files are opened to be shared**: the writer lets readers in (`FileShare.Read`), and `AtifReader.Open` and
+  the documents' `Load(path)` let a writer go on (`FileShare.ReadWrite`). A reader whose constructor throws
+  closes what it owns.
+- `review/` is another agent's workspace (an adversarial review, 2026-12-26). Not ours to edit, stage or
+  ignore; it is excluded from the build. Its findings R1 to R6 are fixed and held by `ReviewRegressionTests`.
 - gzip is told by its first bytes, on a stream that can seek. `.zst` is not read (no codec in the BCL).
 
 ## Checked against the Python SDK

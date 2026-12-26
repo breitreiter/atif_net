@@ -58,5 +58,32 @@ static class AtifJson
         }
     }
 
+    /// <summary>Fields whose value is the producer's own JSON, where a null in a list means whatever the producer meant.</summary>
+    public static readonly HashSet<string> OpaqueKeys =
+        ["annotations", "arguments", "data", "extensions", "headers", "input_schema", "output_schema", "parameters", "requested_schema"];
+
+    /// <summary>Where the first null list item is, outside the opaque fields; null when there is none.</summary>
+    public static string? NullItem(JsonElement element, HashSet<string> opaque, string path = "$")
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var property in element.EnumerateObject())
+                    if (!opaque.Contains(property.Name) && NullItem(property.Value, opaque, $"{path}.{property.Name}") is { } found) return found;
+                return null;
+            case JsonValueKind.Array:
+                var i = 0;
+                foreach (var item in element.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.Null) return $"{path}[{i}]";
+                    if (NullItem(item, opaque, $"{path}[{i}]") is { } found) return found;
+                    i++;
+                }
+                return null;
+            default:
+                return null;
+        }
+    }
+
     public static JavaScriptEncoder Encoder => AtifJsonContext.Shared.Options.Encoder!;
 }

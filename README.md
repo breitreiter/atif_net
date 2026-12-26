@@ -42,7 +42,8 @@ foreach (var finding in reader.Findings) Console.WriteLine(finding);
 
 The reader is lenient, as the spec asks: it takes an events stream with no header, a last line cut off
 mid-write, integers written as strings, and records of a type it does not know, and says what it recovered
-from in `Findings`. A field it does not know is kept in `UnknownFields` and written back.
+from in `Findings`. A field it does not know is kept in `UnknownFields` and written back, whether a document
+is read a record at a time or loaded whole. A file can be read while a writer still has it open.
 
 ## ATIF v1.x
 

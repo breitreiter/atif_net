@@ -27,7 +27,11 @@ static class SemanticSame
     /// <summary>Null when the same; otherwise the first difference. With <paramref name="privateV1Keys"/> off, only the defined v1 keys are compared.</summary>
     public static string? Difference(string expected, string actual, bool privateV1Keys = true)
     {
-        Dictionary<string, JsonNode> want = Records(expected, privateV1Keys), have = Records(actual, privateV1Keys);
+        var (want, twiceExpected) = Records(expected, privateV1Keys);
+        var (have, twiceActual) = Records(actual, privateV1Keys);
+        // A record's id is its place. Two with one id would hide each other, whichever side they are on.
+        if (twiceExpected is not null) return $"{twiceExpected}: more than once in what was expected";
+        if (twiceActual is not null) return $"{twiceActual}: more than once";
         foreach (var (key, record) in want)
         {
             if (!have.TryGetValue(key, out var other))
@@ -40,8 +44,9 @@ static class SemanticSame
         return have.Keys.Except(want.Keys).FirstOrDefault() is { } extra ? $"{extra}: not expected" : null;
     }
 
-    static Dictionary<string, JsonNode> Records(string text, bool privateV1Keys)
+    static (Dictionary<string, JsonNode> Records, string? Twice) Records(string text, bool privateV1Keys)
     {
+        string? twice = null;
         var records = new Dictionary<string, JsonNode>();
         var extensions = new Dictionary<string, int>();
         foreach (var line in text.Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)))
@@ -59,9 +64,9 @@ static class SemanticSame
                 _ => $"{type} #{records.Count}",
             };
             if (type == "meta") record["meta"]?.AsObject().Remove("create_time");
-            records[key] = Normal(record, opaque: false, privateV1Keys)!;
+            if (!records.TryAdd(key, Normal(record, opaque: false, privateV1Keys)!)) twice ??= key;
         }
-        return records;
+        return (records, twice);
     }
 
     // Nulls and, outside an opaque subtree, empty arrays are as good as absent.

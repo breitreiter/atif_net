@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Atif.Net;
@@ -28,6 +29,13 @@ public sealed record Step : AtifExtensible
     public string? StopReason { get; set; }
     public StepMetrics? Metrics { get; set; }
     public Dictionary<string, FieldModification>? ModifiedFields { get; set; }
+
+    /// <summary>
+    /// Fields on the step's record in a trajectories document, beside its ids and <c>step</c>, that this version
+    /// does not know. Held on the step so they stay with it when steps are moved, and written back.
+    /// </summary>
+    [JsonIgnore]
+    public Dictionary<string, JsonElement>? EnvelopeUnknownFields { get; set; }
 
     /// <summary>The step's text parts, joined. Reasoning, media and action markers are left out.</summary>
     [JsonIgnore]
