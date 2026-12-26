@@ -25,7 +25,7 @@ sealed class Rewritten
     /// <summary>Every field the models had no property for, as "Type.field". Empty when the models cover the document.</summary>
     public IEnumerable<string> UnknownFields() => Records.SelectMany(r => Unknown(r)).Distinct();
 
-    static IEnumerable<string> Unknown(object? value)
+    internal static IEnumerable<string> Unknown(object? value)
     {
         switch (value)
         {
@@ -34,6 +34,9 @@ sealed class Rewritten
                 foreach (var name in o.UnknownFields?.Keys ?? Enumerable.Empty<string>()) yield return $"{o.GetType().Name}.{name}";
                 foreach (var property in o.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.GetIndexParameters().Length == 0 && p.Name != nameof(AtifObject.UnknownFields)))
                     foreach (var found in Unknown(property.GetValue(o))) yield return found;
+                break;
+            case V1Content c:
+                foreach (var found in Unknown(c.Parts)) yield return found;
                 break;
             case IDictionary d:
                 foreach (var item in d.Values) foreach (var found in Unknown(item)) yield return found;

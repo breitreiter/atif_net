@@ -12,6 +12,12 @@ namespace Atif.Net;
 [JsonSerializable(typeof(TrajectoryRecord))]
 [JsonSerializable(typeof(StepRecord))]
 [JsonSerializable(typeof(ExtensionRecord))]
+[JsonSerializable(typeof(V1Trajectory))]
+[JsonSerializable(typeof(V1Step))]
+[JsonSerializable(typeof(V1Agent))]
+[JsonSerializable(typeof(V1FinalMetrics))]
+[JsonSerializable(typeof(V1ObservationResult))]
+[JsonSerializable(typeof(List<V1ContentPart>))]
 partial class AtifJsonContext : JsonSerializerContext
 {
     public static readonly AtifJsonContext Shared = new(new JsonSerializerOptions

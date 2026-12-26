@@ -7,7 +7,8 @@ A community .NET SDK for ATIF (the Agent Trajectory Interchange Format) v2.0. It
 
 - Its own repository. Package id and root namespace `Atif.Net`. Apache-2.0, as upstream is.
 - Models are written by hand, on `System.Text.Json` with source generation: no reflection, AOT-safe.
-- The first release is v2 read and write. Not yet: v1.x and upgrading it, hydration, consolidation, validation.
+- The first release is v2 read and write. Then v1 models and upgrade (asked for 2026-12-26; done, with the
+  hydration it needs). Not yet: downgrade to v1, consolidation, validation, adapters.
 - Bugs found in projects we do not own are written down, not reported, unless one blocks us.
 
 ## Build and test
@@ -32,6 +33,9 @@ Flat: the library at the root, one file a responsibility, tests in `Atif.Net.Tes
   `Action`, `ContentPart`, `CanonicalAction` (28 kinds), `Metrics`, `AgentMetadata`,
   `EnvironmentDefinition`, `FieldModification`, `Session`, `TrajectoryEvent`.
 - `Timestamp.cs`: a timestamp that keeps its text. `Finding.cs`: a finding, and the one exception.
+- `AtifHydration.cs`: the spec's Phase 3 (derived fields), and `Lineage`, the parent and child index it needs.
+- `V1Trajectory.cs`, `V1Step.cs`, `V1Content.cs`: the v1.0–v1.8 models, prefixed `V1` since v2 has the same
+  names. `V1Upgrade.cs`: v1 to v2. `V1Timestamp.cs`: v1's loose ISO 8601 to RFC 3339 UTC.
 
 ## Conventions and gotchas
 
@@ -49,7 +53,30 @@ Flat: the library at the root, one file a responsibility, tests in `Atif.Net.Tes
 - **Tests compare by meaning** (`JsonSame`): key order ignored, `5000` equal to `5000.0`, `true` never `1`.
   `WriterTests` holds the exact bytes of one line, which is what caught `type` not being written first.
 - **Upstream's rule slugs are our error names** (`conformance/rules.json`): a `Finding.Rule` and an
-  `AtifFormatException.Rule` are always one of them.
+  `AtifFormatException.Rule` are always one of them. One exception, ours: `reader-assumed-trajectory-id`,
+  when `AtifTrajectoriesDocument.Load` names a v1 trajectory that has no id (below).
+- **Hydration and the upgrade follow upstream's Python** (`hydration.py`, `migration.py`) where the spec
+  leaves a choice, and are held by `v2/hydration` and `v2/migration`. `SemanticSame` in the tests is the
+  suite's comparator: records matched by id, an absent array equal to an empty one outside opaque subtrees,
+  numbers within a tolerance, `meta.create_time` ignored.
+- **The v1 extension keys are upstream's, all of them**, not only the ten the spec defines: its downgrade
+  reads the rest (`observation_results`, `continuation_segments`, …). A test holds us to its goldens on those
+  too. Where we differ from the reference, on purpose:
+  - `original_media_type` is written for a v1.8 audio alias (`audio/mp3`). Python's v1 model rewrites the
+    alias as it parses, so its upgrade never sees one.
+  - A result whose `source_call_id` names no tool call of its step (invalid v1) is kept as an observation of
+    its own, with `unresolved_source_call_id` and a `v1-invalid-tool-or-observation` warning. Python drops it
+    without a word. Noted here, not reported.
+  - `media_root` (digests of media files) and the action `normalizer` are not ported.
+- **A v1 trajectory with neither id cannot be upgraded by the spec's rule**: the caller must name it.
+  `V1Trajectory.Upgrade()` throws; `AtifTrajectoriesDocument.Load` is the caller, and uses the file's name.
+  nb 0.9.0 writes such files: 2,940 of the 3,759 in auspex's bank.
+- **v1 types are records, so `==` compares by value.** Cycle detection in the upgrade needs identity:
+  `ReferenceEqualityComparer`, and a resolver must hand back the same object for the same file
+  (`V1UpgradeOptions.FilesIn` does).
+- **`JsonArray.Add(new JsonObject …)` binds to the generic `Add<T>`**, which is not trim-safe (IL2026). Cast
+  to `JsonNode`.
+- The v1 reader does not validate either: `v1/invalid` cases may read and upgrade.
 - The reader does not validate. An invalid document may read; it may fail only with `AtifFormatException`.
 - gzip is told by its first bytes, on a stream that can seek. `.zst` is not read (no codec in the BCL).
 
@@ -59,3 +86,9 @@ Flat: the library at the root, one file a responsibility, tests in `Atif.Net.Tes
 is tested"). On 2026-12-26, 35 documents read and written by Atif.Net (upstream's valid cases and examples,
 and twelve real sessions up to 6 MB) were each given to `atif diff` against the original (no differences)
 and to `atif validate` (the same findings as the original). Run by hand; not yet a test.
+
+The upgrade, the same day: every `trajectory.json` in `../auspex/bank` (3,759, all v1.7) upgrades with no
+finding but the assumed id, in about two seconds. Of a sample of 94 (every 40th): `atif validate` passes all
+94; `atif migrate --to v2` on the 19 that have an id gives a document `atif diff` finds no different from
+ours (it refuses the other 75, which have none); and `atif migrate --to v1` on all 94 of ours gives back the
+original v1 file, nulls aside. So a file upgraded here downgrades there.

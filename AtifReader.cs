@@ -38,7 +38,7 @@ public sealed class AtifReader : IDisposable
         Format = AtifFormatDetection.Detect(first, out var parsed);
         using (parsed)
         {
-            if (Format == AtifFormat.V1) { Meta = new(); return; }
+            if (Format == AtifFormat.V1) { Meta = new(); _line = first; return; }
 
             if (parsed!.RootElement.GetProperty("type").GetString() == "meta")
             {
@@ -56,11 +56,14 @@ public sealed class AtifReader : IDisposable
 
     public static AtifReader Open(string path) => new(File.OpenRead(path));
 
+    /// <summary>Everything from line 1 on, unread: a v1 document is not read by the line.</summary>
+    internal string RestOfText() => _line + "\n" + _reader.ReadToEnd();
+
     /// <summary>Every record after the header, in the order written.</summary>
     public IEnumerable<AtifRecord> Records()
     {
         if (Format == AtifFormat.V1)
-            throw new NotSupportedException("This is an ATIF v1.x document. Atif.Net reads v2 only so far; upstream's Python SDK upgrades v1 to v2 (atif convert).");
+            throw new NotSupportedException("This is an ATIF v1.x document, which is one JSON value and has no records. Read it with V1Trajectory.Load, or with AtifTrajectoriesDocument.Load, which upgrades it to v2.");
 
         while (_line is { } line)
         {

@@ -39,6 +39,46 @@ public sealed record CanonicalAction : AtifExtensible
     public CanonicalGenerateMedia? GenerateMedia { get; set; }
     public CanonicalExtension? Extension { get; set; }
     public CanonicalResourceDiscovery? ResourceDiscovery { get; set; }
+
+    /// <summary>The names of the kinds that are set. One, in a well-formed action.</summary>
+    public IEnumerable<string> Kinds()
+    {
+        if (Multi is not null) yield return "multi";
+        if (Subagent is not null) yield return "subagent";
+        if (MessageSend is not null) yield return "message_send";
+        if (MessageRead is not null) yield return "message_read";
+        if (Elicitation is not null) yield return "elicitation";
+        if (Timer is not null) yield return "timer";
+        if (SyntheticContext is not null) yield return "synthetic_context";
+        if (TaskStatus is not null) yield return "task_status";
+        if (TaskList is not null) yield return "task_list";
+        if (TaskStop is not null) yield return "task_stop";
+        if (ShellCommand is not null) yield return "shell_command";
+        if (ShellSendInput is not null) yield return "shell_send_input";
+        if (ScriptExec is not null) yield return "script_exec";
+        if (FileRead is not null) yield return "file_read";
+        if (FileWrite is not null) yield return "file_write";
+        if (FileSearch is not null) yield return "file_search";
+        if (FileList is not null) yield return "file_list";
+        if (FileMove is not null) yield return "file_move";
+        if (FileDelete is not null) yield return "file_delete";
+        if (Search is not null) yield return "search";
+        if (WebFetch is not null) yield return "web_fetch";
+        if (SkillActivate is not null) yield return "skill_activate";
+        if (SkillReference is not null) yield return "skill_reference";
+        if (SkillScript is not null) yield return "skill_script";
+        if (GenerateMedia is not null) yield return "generate_media";
+        if (Extension is not null) yield return "extension";
+        if (ResourceDiscovery is not null) yield return "resource_discovery";
+    }
+
+    internal static readonly HashSet<string> KnownTypes =
+    [
+        "multi", "subagent", "message_send", "message_read", "elicitation", "timer", "synthetic_context", "task_status", "task_list",
+        "task_stop", "shell_command", "shell_send_input", "script_exec", "file_read", "file_write", "file_search", "file_list",
+        "file_move", "file_delete", "search", "web_fetch", "skill_activate", "skill_reference", "skill_script", "generate_media",
+        "extension", "resource_discovery", "mcp_tool",
+    ];
 }
 
 public sealed record CanonicalMcpProvenance : AtifObject

@@ -4,7 +4,7 @@ namespace Atif.Net;
 
 public enum AtifFormat
 {
-    /// <summary>ATIF v1.x: one JSON document. This SDK detects it and does not yet read it.</summary>
+    /// <summary>ATIF v1.x: one JSON document. <see cref="V1Trajectory"/> reads it.</summary>
     V1,
     /// <summary>ATIF v2.x events: an append-only stream.</summary>
     V2Events,
