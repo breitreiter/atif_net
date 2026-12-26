@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Atif.Net.csproj" />
+  <Project Path="Atif.Net.Tests/Atif.Net.Tests.csproj" />
+</Solution>

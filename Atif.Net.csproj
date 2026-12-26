@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Atif.Net</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <PackageId>Atif.Net</PackageId>
+    <Version>0.1.0-alpha.1</Version>
+    <Description>A community .NET SDK for the Agent Trajectory Interchange Format (ATIF) v2.0: models, format detection, a lenient reader and a writer. Not an official Harbor SDK.</Description>
+    <PackageTags>atif;agent;trajectory;harbor;evals;llm</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <!-- The test project and upstream's repository sit under this root but are not compiled into the library. -->
+  <ItemGroup>
+    <Compile Remove="Atif.Net.Tests\**;vendor\**" />
+    <None Remove="Atif.Net.Tests\**;vendor\**" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <InternalsVisibleTo Include="Atif.Net.Tests" />
+  </ItemGroup>
+
+</Project>

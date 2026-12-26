@@ -1,0 +1,3 @@
+[submodule "vendor/atif"]
+	path = vendor/atif
+	url = https://github.com/harbor-framework/atif.git
