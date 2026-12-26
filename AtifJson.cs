@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -58,32 +59,48 @@ static class AtifJson
         }
     }
 
-    /// <summary>Fields whose value is the producer's own JSON, where a null in a list means whatever the producer meant.</summary>
-    public static readonly HashSet<string> OpaqueKeys =
-        ["annotations", "arguments", "data", "extensions", "headers", "input_schema", "output_schema", "parameters", "requested_schema"];
-
-    /// <summary>Where the first null list item is, outside the opaque fields; null when there is none.</summary>
-    public static string? NullItem(JsonElement element, HashSet<string> opaque, string path = "$")
+    /// <summary>
+    /// Where the first null is in a list or map the models have, following the models and nothing else; null when
+    /// there is none. A field the models do not know, and the producer's own JSON (arguments, extensions, data),
+    /// are not looked into: a null there is theirs to mean something by, and is kept.
+    /// </summary>
+    public static string? NullItem(JsonElement element, JsonTypeInfo type, string path = "$")
     {
-        switch (element.ValueKind)
+        switch (type.Kind)
         {
-            case JsonValueKind.Object:
+            case JsonTypeInfoKind.Object when element.ValueKind == JsonValueKind.Object:
+                var modeled = Modeled.GetOrAdd(type.Type, _ => type.Properties.Where(p => !p.IsExtensionData).ToDictionary(p => p.Name));
                 foreach (var property in element.EnumerateObject())
-                    if (!opaque.Contains(property.Name) && NullItem(property.Value, opaque, $"{path}.{property.Name}") is { } found) return found;
+                    if (modeled.TryGetValue(property.Name, out var known) && type.Options.TryGetTypeInfo(known.PropertyType, out var of)
+                        && NullItem(property.Value, of, $"{path}.{property.Name}") is { } found) return found;
                 return null;
-            case JsonValueKind.Array:
-                var i = 0;
-                foreach (var item in element.EnumerateArray())
+
+            case JsonTypeInfoKind.Enumerable when element.ValueKind == JsonValueKind.Array:
+                var item = type.ElementType is { } t && type.Options.TryGetTypeInfo(t, out var i) ? i : null;
+                var n = 0;
+                foreach (var each in element.EnumerateArray())
                 {
-                    if (item.ValueKind == JsonValueKind.Null) return $"{path}[{i}]";
-                    if (NullItem(item, opaque, $"{path}[{i}]") is { } found) return found;
-                    i++;
+                    if (each.ValueKind == JsonValueKind.Null) return $"{path}[{n}]";
+                    if (item is not null && NullItem(each, item, $"{path}[{n}]") is { } found) return found;
+                    n++;
                 }
                 return null;
+
+            case JsonTypeInfoKind.Dictionary when element.ValueKind == JsonValueKind.Object:
+                var value = type.ElementType is { } v && type.Options.TryGetTypeInfo(v, out var d) ? d : null;
+                foreach (var entry in element.EnumerateObject())
+                {
+                    if (entry.Value.ValueKind == JsonValueKind.Null) return $"{path}.{entry.Name}";
+                    if (value is not null && NullItem(entry.Value, value, $"{path}.{entry.Name}") is { } found) return found;
+                }
+                return null;
+
             default:
                 return null;
         }
     }
+
+    static readonly ConcurrentDictionary<Type, Dictionary<string, JsonPropertyInfo>> Modeled = [];
 
     public static JavaScriptEncoder Encoder => AtifJsonContext.Shared.Options.Encoder!;
 }

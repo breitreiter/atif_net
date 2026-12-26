@@ -42,7 +42,7 @@ sealed class V1ContentConverter : JsonConverter<V1Content>
     public override V1Content Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch
     {
         JsonTokenType.String => new() { Text = reader.GetString() },
-        JsonTokenType.StartArray => new() { Parts = JsonSerializer.Deserialize(ref reader, Parts(options)) },
+        JsonTokenType.StartArray => new() { Parts = WithoutNulls(JsonSerializer.Deserialize(ref reader, Parts(options))) },
         _ => throw new JsonException("v1 content is a string or a list of parts."),
     };
 
@@ -51,6 +51,10 @@ sealed class V1ContentConverter : JsonConverter<V1Content>
         if (value.Parts is { } parts) JsonSerializer.Serialize(writer, parts, Parts(options));
         else writer.WriteStringValue(value.Text ?? "");
     }
+
+    // The null check that follows the models cannot see inside a converter, so the parts are checked here.
+    static List<V1ContentPart>? WithoutNulls(List<V1ContentPart>? parts) =>
+        parts?.Contains(null!) == true ? throw new JsonException("A v1 content part is null.") : parts;
 
     static JsonTypeInfo<List<V1ContentPart>> Parts(JsonSerializerOptions options) => (JsonTypeInfo<List<V1ContentPart>>)options.GetTypeInfo(typeof(List<V1ContentPart>));
 }

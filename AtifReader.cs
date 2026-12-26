@@ -152,7 +152,7 @@ public sealed class AtifReader : IDisposable
             _ => (object)true,
         };
         if (payload is null) throw new AtifFormatException("schema-violation", $"The {type} record's '{type}' is null.", number);
-        if (record is not null && AtifJson.NullItem(root, AtifJson.OpaqueKeys) is { } where)
+        if (record is not null && AtifJson.NullItem(root, AtifJsonContext.Shared.GetTypeInfo(record.GetType())!) is { } where)
             throw new AtifFormatException("schema-violation", $"The {type} record has a null in the list at {where}.", number);
         return record;
     }

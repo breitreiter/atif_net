@@ -45,7 +45,7 @@ public sealed partial record V1Trajectory : AtifObject
         V1Trajectory? trajectory;
         using (parsed)
         {
-            if (AtifJson.NullItem(parsed.RootElement, OpaqueKeys) is { } where)
+            if (AtifJson.NullItem(parsed.RootElement, AtifJsonContext.Shared.V1Trajectory) is { } where)
                 throw new AtifFormatException("v1-invalid-trajectory", $"Not an ATIF v1 trajectory: a null in the list at {where}.");
             try { trajectory = parsed.Deserialize(AtifJsonContext.Shared.V1Trajectory); }
             catch (JsonException e) { throw new AtifFormatException("v1-invalid-trajectory", $"Not an ATIF v1 trajectory, at {e.Path}: {e.Message}", inner: e); }
@@ -74,9 +74,6 @@ public sealed partial record V1Trajectory : AtifObject
     /// <c>com.harborframework.v1</c> extension. What could not be carried over cleanly is in the document's findings.
     /// </summary>
     public AtifTrajectoriesDocument Upgrade(V1UpgradeOptions? options = null) => new V1Upgrade(options ?? new()).Run(this);
-
-    // v1's fields that hold the harness's own JSON.
-    static readonly HashSet<string> OpaqueKeys = ["extra", "arguments", "tool_definitions"];
 
     // Only what the upgrade cannot do without. This is not a v1 validator.
     static void Check(V1Trajectory trajectory, string where)

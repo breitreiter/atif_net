@@ -12,6 +12,15 @@ public class ReviewRegressionTests
 
     static MemoryStream Data(params string[] lines) => new(Encoding.UTF8.GetBytes(string.Join('\n', lines)));
 
+    // Read a record at a time and written straight back, as against loaded whole.
+    static string Streamed(string text)
+    {
+        using var reader = new AtifReader(Data(text));
+        using var stream = new MemoryStream();
+        using (var writer = new AtifWriter(stream, leaveOpen: true)) writer.Write([new MetaRecord { Meta = reader.Meta, UnknownFields = reader.MetaEnvelopeUnknownFields }, .. reader.Records()]);
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
     // ---- R1: a document loaded and saved keeps the fields it does not know, on the records as well as in them ----
 
     [Fact]
@@ -108,6 +117,47 @@ public class ReviewRegressionTests
         Assert.Throws<AtifFormatException>(() => V1Trajectory.Parse("""{"schema_version":"ATIF-v1.7","session_id":"s","agent":{"name":"a","version":"1"},"steps":[null]}"""));
         Assert.Throws<AtifFormatException>(() => V1Trajectory.Parse("""{"schema_version":"ATIF-v1.7","session_id":"s","agent":{"name":"a","version":"1"},"steps":[],"subagent_trajectories":[null]}"""));
     }
+
+    // ---- R7: the null check follows the models. What they do not know is not theirs to refuse ----
+
+    [Fact]
+    public void A_null_in_a_list_the_models_do_not_know_is_read_and_written_back()
+    {
+        var text = string.Join('\n',
+            """{"type":"meta","future":[null],"meta":{"future":[null],"schema_version":"ATIF-v2.1","document_type":"trajectories","manifest":{"future":[null]}}}""",
+            """{"type":"session","session_id":"s","future":[null],"session":{"future":[null,{"deeper":[null]}]}}""",
+            """{"type":"trajectory","session_id":"s","trajectory_id":"t","future":[null],"trajectory":{"future":[[null]],"agent":{"name":"a","future":[null]}}}""",
+            """{"type":"step","session_id":"s","trajectory_id":"t","future":[null],"step":{"step_id":1,"future":[null],"content":[{"type":"text","text":"x","future":[null]}],"actions":[{"action_id":"a","future":[null],"canonical":{"future":{"items":[null]}}}]}}""",
+            """{"type":"extension","future":[null],"extension":{"namespace":"com.example","future":[null],"data":{"items":[null]}}}""");
+
+        Assert.Null(JsonSame.Difference(text, Streamed(text)));
+        Assert.Null(JsonSame.Difference(text, HydrationConformanceTests.Text(AtifTrajectoriesDocument.Load(Data(text)))));
+    }
+
+    [Fact]
+    public void And_in_an_events_stream()
+    {
+        var text = string.Join('\n',
+            """{"type":"meta","meta":{"schema_version":"ATIF-v2.1","document_type":"events","future":[null]}}""",
+            """{"type":"event","trajectory_id":"t","future":[null],"event":{"event_id":"e","future":[null],"step":{"future":[null]}}}""");
+
+        Assert.Null(JsonSame.Difference(text, Streamed(text)));
+    }
+
+    [Fact]
+    public void And_in_a_v1_trajectory()
+    {
+        var trajectory = V1Trajectory.Parse("""{"schema_version":"ATIF-v1.7","session_id":"s","future":[null],"agent":{"name":"a","version":"1","future":[null],"extra":{"items":[null]}},"steps":[{"step_id":1,"source":"user","message":"hello","future":[null]}]}""");
+
+        Assert.Single(trajectory.Upgrade().Trajectories);
+    }
+
+    [Theory]
+    [InlineData("""{"type":"step","trajectory_id":"t","step":{"step_id":1,"event_ids":[null]}}""")]
+    [InlineData("""{"type":"step","trajectory_id":"t","step":{"step_id":1,"modified_fields":{"content":null}}}""")]
+    [InlineData("""{"type":"step","trajectory_id":"t","step":{"step_id":1,"content":[{"type":"text","text":"x","modified_fields":{"text":{"redactions":[null]}}}]}}""")]
+    public void A_null_deep_in_what_the_models_do_know_is_still_refused(string line) =>
+        Assert.Equal("schema-violation", Assert.Throws<AtifFormatException>(() => AtifTrajectoriesDocument.Load(Data(Header, Trajectory, line))).Rule);
 
     // ---- R3: a reader that fails to start closes what it was given to own ----
 

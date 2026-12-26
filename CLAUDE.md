@@ -92,8 +92,10 @@ Flat: the library at the root, one file a responsibility, tests in `Atif.Net.Tes
 - The v1 reader does not validate either: `v1/invalid` cases may read and upgrade.
 - The reader does not validate. An invalid document may read; it may fail only with `AtifFormatException`.
   What makes that true for nulls: `AtifReader.Record` and `V1Trajectory.Parse` refuse a null payload and a
-  null item in any list outside the opaque fields (`AtifJson.NullItem`), before anything dereferences one.
-  A list of a later minor's that holds a null on purpose would be refused too; none is known.
+  null item in a list or map the models have (`AtifJson.NullItem`), before anything dereferences one. The
+  check walks the JSON beside the source-generated type metadata, so a field the models do not know is never
+  looked into: the spec has a reader ignore those, and we keep them (review finding R7). A type with its own
+  converter is invisible to it, which is why `V1ContentConverter` checks its parts itself.
 - **A record's own unknown fields live beside its payload in a document**: `MetaEnvelopeUnknownFields`,
   `TrajectoryWithSteps.EnvelopeUnknownFields`, and `Step.EnvelopeUnknownFields` (`[JsonIgnore]`, on the step
   so it moves with it). `Records()` puts them back. The round-trip tests go through the streaming reader and
