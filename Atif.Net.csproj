@@ -20,8 +20,8 @@
 
   <!-- The test project and upstream's repository sit under this root but are not compiled into the library. -->
   <ItemGroup>
-    <Compile Remove="Atif.Net.Tests\**;vendor\**" />
-    <None Remove="Atif.Net.Tests\**;vendor\**" />
+    <Compile Remove="Atif.Net.Tests\**;vendor\**;review\**" />
+    <None Remove="Atif.Net.Tests\**;vendor\**;review\**" />
     <None Include="README.md" Pack="true" PackagePath="\" />
     <InternalsVisibleTo Include="Atif.Net.Tests" />
   </ItemGroup>
