@@ -14,7 +14,7 @@ public sealed record TrajectoryEvent : AtifExtensible
     public Session? Session { get; set; }
     public Trajectory? Trajectory { get; set; }
     public Step? Step { get; set; }
-    public Action? Action { get; set; }
+    public AtifAction? Action { get; set; }
 }
 
 public sealed record EventBranch : AtifObject

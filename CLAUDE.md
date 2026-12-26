@@ -23,21 +23,23 @@ ATIF_CORPUS=../keaton/corpus dotnet test --filter CorpusTests   # real sessions,
 ## CI and releasing
 
 - `.github/workflows/ci.yml`: every push to `main` and every pull request builds (warnings are errors), runs
-  the tests against the submodule, and packs; the package is an artifact of the run.
-- `.github/workflows/publish.yml`: pushing a tag `v<version>` (`v0.1.0-alpha.1`) builds, tests, packs that
-  version and pushes it and its symbols to nuget.org. The tag is the version; `<Version>` in the csproj is
+  the tests against the submodule, packs, and runs the install check; the package is an artifact of the run.
+- `.github/consumer/check.sh <feed> <version>` is the install check: a new console app that takes the packed
+  package from that folder alone and runs `.github/consumer/Program.cs`, which uses only the public API. It
+  runs locally too. A dot-folder is outside the csproj's globs, so the library does not compile it.
+- `.github/workflows/publish.yml`: pushing a tag `v<version>` (`v0.1.0-alpha.1`) on a commit that is on
+  `main` builds, tests, packs that version, runs the install check on it, and pushes it and its symbols to
+  nuget.org. A tag elsewhere, or one that is not a version, publishes nothing. The tag is the version; `<Version>` in the csproj is
   only what a local pack is called.
 - It signs in by nuget.org Trusted Publishing (OIDC), so no API key is stored. That needs, once: a policy on
   nuget.org (owner `breitreiter`, repository `atif_net`, workflow file `publish.yml`, no environment), and a
   repository secret `NUGET_USER` holding the nuget.org profile name. A new policy lapses if nothing is
   published within 7 days, and can be restarted.
 - A version on nuget.org cannot be replaced or truly deleted, only unlisted. Tag with that in mind.
-
-## To do
-
-- Both workflows use `actions/checkout@v4`, `actions/setup-dotnet@v4` and (CI) `actions/upload-artifact@v4`,
-  which target Node 20. GitHub runs them on Node 24 with a deprecation warning (seen on the publish run,
-  2026-12-26). Move each to its current major, and check the run is clean of the warning.
+- To try a change in a project that uses the package, without publishing: swap its package reference for a
+  project reference (`dotnet remove <proj> package Atif.Net`, `dotnet add <proj> reference
+  <here>/Atif.Net.csproj`), and swap back before that project is committed. auspex's worktree
+  `atif-net-reader` is set up so (2026-12-26).
 
 ## Structure
 
@@ -49,12 +51,14 @@ Flat: the library at the root, one file a responsibility, tests in `Atif.Net.Tes
 - `AtifDocument.cs`: a whole document in memory, in the shape of the spec's Appendix B.
 - `AtifJson.cs`: the one place JSON options are set, and the dispatch on a record's `type`.
 - `Records.cs`: the six record types. The rest are the models, a file a group: `Trajectory`, `Step`,
-  `Action`, `ContentPart`, `CanonicalAction` (28 kinds), `Metrics`, `AgentMetadata`,
+  `AtifAction` (ATIF's action; not `Action`, which collides with `System.Action` in every consumer's file),
+  `ContentPart`, `CanonicalAction` (28 kinds), `Metrics`, `AgentMetadata`,
   `EnvironmentDefinition`, `FieldModification`, `Session`, `TrajectoryEvent`.
 - `Timestamp.cs`: a timestamp that keeps its text. `Finding.cs`: a finding, and the one exception.
 - `AtifHydration.cs`: the spec's Phase 3 (derived fields), and `Lineage`, the parent and child index it needs.
 - `V1Trajectory.cs`, `V1Step.cs`, `V1Content.cs`: the v1.0–v1.8 models, prefixed `V1` since v2 has the same
-  names. `V1Upgrade.cs`: v1 to v2. `V1Timestamp.cs`: v1's loose ISO 8601 to RFC 3339 UTC.
+  names. `V1Upgrade.cs`: v1 to v2. `V1Timestamp.cs`: v1's loose ISO 8601 to RFC 3339 UTC. `V1Carried.cs`: what the
+  upgrade kept under the `com.harborframework.v1` extension, read back by name.
 
 ## Conventions and gotchas
 

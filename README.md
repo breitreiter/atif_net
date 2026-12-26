@@ -60,6 +60,21 @@ is kept under `extensions["com.harborframework.v1"]`, in the keys upstream's Pyt
 can be downgraded there. A v1.7 trajectory with neither a `trajectory_id` nor a `session_id` is given its
 file's name, and a finding says so.
 
+What v1 kept in an `extra` is read back by name, from the object it was on:
+
+```csharp
+var trajectory = document.Trajectories[0];
+var result = trajectory.Trajectory.V1Extra()?["result"];           // the trajectory's extra
+foreach (var step in trajectory.Steps)
+    foreach (var action in step.Actions ?? [])
+        Console.WriteLine($"{step.V1Extra()} {action.V1CallExtra()} {action.V1ResultExtra()}");
+```
+
+A v1 result that answered no tool call becomes an action of its own; `action.IsV1UnaskedResult()` tells it
+from a call.
+
+ATIF's action is `AtifAction` here, since `System.Action` is in scope in every C# file.
+
 For the v1 document itself, or to choose the id or where references are looked up:
 
 ```csharp

@@ -12,7 +12,7 @@ namespace Atif.Net;
 /// </summary>
 sealed class V1Upgrade(V1UpgradeOptions options)
 {
-    const string V1 = "com.harborframework.v1";
+    const string V1 = V1Carried.Namespace;
     const int MaxSubagentDepth = 64;
     const int MaxContinuationSegments = 1024;
 
@@ -322,8 +322,8 @@ sealed class V1Upgrade(V1UpgradeOptions options)
         var compacts = contextManagement is not null || handoff;
         var summarizerIsCompaction = compacts && v1.Source == "system" && unaskedHasSubagent;
 
-        var actions = new List<Action>();
-        var answered = new List<(Action Action, List<int> Results)>();
+        var actions = new List<AtifAction>();
+        var answered = new List<(AtifAction Action, List<int> Results)>();
         foreach (var call in v1.ToolCalls ?? [])
         {
             var (actionId, renamed) = ActionId(call.ToolCallId, stepId, scope.UsedActionIds);
@@ -377,7 +377,7 @@ sealed class V1Upgrade(V1UpgradeOptions options)
                 actionExt["observation_results"] = boundaries;
             }
 
-            var action = new Action
+            var action = new AtifAction
             {
                 ActionId = actionId,
                 Name = name,
@@ -451,7 +451,7 @@ sealed class V1Upgrade(V1UpgradeOptions options)
                 if (refs.Count > 0) actionExt["subagent_trajectory_ref"] = new JsonArray([.. refs.Select(Ref)]);
                 if (result.Extra is not null) actionExt["observation_extra"] = result.Extra.DeepClone();
 
-                var action = new Action
+                var action = new AtifAction
                 {
                     ActionId = actionId,
                     Type = "internal",

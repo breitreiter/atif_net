@@ -6,8 +6,9 @@ namespace Atif.Net;
 /// <summary>
 /// A tool call and its result, as one object. <see cref="Name"/> and <see cref="Arguments"/> are what the agent
 /// called; <see cref="Canonical"/>, when a producer set it, says what kind of thing that was across agents.
+/// ATIF's "action": named AtifAction because <c>System.Action</c> is in scope in every C# file.
 /// </summary>
-public sealed record Action : AtifExtensible
+public sealed record AtifAction : AtifExtensible
 {
     public string? ActionId { get; set; }
     public List<string>? EventIds { get; set; }

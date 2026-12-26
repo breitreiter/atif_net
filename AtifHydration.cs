@@ -10,7 +10,7 @@ namespace Atif.Net;
 /// </summary>
 static class AtifHydration
 {
-    const string V1 = "com.harborframework.v1";
+    const string V1 = V1Carried.Namespace;
     const int MaxCanonicalDepth = 64;
 
     static readonly HashSet<string> PartTypes = ["text", "reasoning", "data", "image", "audio", "video", "document", "action"];

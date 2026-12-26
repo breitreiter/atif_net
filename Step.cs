@@ -22,7 +22,7 @@ public sealed record Step : AtifExtensible
     public ModelMetadata? Model { get; set; }
     public CompactionInfo? Compaction { get; set; }
     public List<ContentPart>? Content { get; set; }
-    public List<Action>? Actions { get; set; }
+    public List<AtifAction>? Actions { get; set; }
     public List<Citation>? Citations { get; set; }
     public ErrorInfo? Error { get; set; }
     /// <summary>Open vocabulary: completed, tools, cancelled, max_tokens, context_limit, timed_out, errored, refused.</summary>
