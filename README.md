@@ -71,7 +71,8 @@ foreach (var step in trajectory.Steps)
 ```
 
 A v1 result that answered no tool call becomes an action of its own; `action.IsV1UnaskedResult()` tells it
-from a call.
+from a call. `action.V1CallId()` is the id v1 knew a call by, and `action.HadV1Result()` says whether
+anything answered it, even with nothing.
 
 ATIF's action is `AtifAction` here, since `System.Action` is in scope in every C# file.
 
