@@ -192,6 +192,56 @@ public class ReviewRegressionTests
         finally { File.Delete(path); }
     }
 
+    // ---- R8: a gzip stream the caller made is the caller's; one the reader made is the reader's ----
+
+    static byte[] Gzipped(string text)
+    {
+        using var bytes = new MemoryStream();
+        using (var gzip = new System.IO.Compression.GZipStream(bytes, System.IO.Compression.CompressionMode.Compress)) gzip.Write(Encoding.UTF8.GetBytes(text));
+        return bytes.ToArray();
+    }
+
+    [Theory]
+    [InlineData(Header + "\n" + Trajectory, false, false)]
+    [InlineData(Header + "\n" + Trajectory, true, true)]
+    [InlineData("[]", false, false)]
+    [InlineData("[]", true, true)]
+    public void A_gzip_stream_the_caller_made_is_closed_only_if_the_reader_owns_it(string text, bool leaveOpen, bool readable)
+    {
+        var under = new Tracked(Gzipped(text));
+        using var mine = new System.IO.Compression.GZipStream(under, System.IO.Compression.CompressionMode.Decompress);
+
+        try { using (var reader = new AtifReader(mine, leaveOpen)) _ = reader.Records().Count(); }
+        catch (AtifFormatException) { }
+
+        Assert.Equal(readable, mine.CanRead);
+        Assert.Equal(!readable, under.Closed);
+    }
+
+    [Theory]
+    [InlineData(Header + "\n" + Trajectory, false, true)]
+    [InlineData(Header + "\n" + Trajectory, true, false)]
+    [InlineData("[]", false, true)]
+    [InlineData("[]", true, false)]
+    public void A_gzipped_stream_the_reader_unwraps_is_closed_only_if_the_reader_owns_it(string text, bool leaveOpen, bool closed)
+    {
+        var stream = new Tracked(Gzipped(text));
+
+        try { using (var reader = new AtifReader(stream, leaveOpen)) _ = reader.Records().Count(); }
+        catch (AtifFormatException) { }
+
+        Assert.Equal(closed, stream.Closed);
+    }
+
+    [Fact]
+    public void Loading_a_document_from_a_callers_gzip_stream_leaves_it_open()
+    {
+        using var mine = new System.IO.Compression.GZipStream(new MemoryStream(Gzipped(Header + "\n" + Trajectory)), System.IO.Compression.CompressionMode.Decompress);
+
+        Assert.Single(AtifTrajectoriesDocument.Load(mine).Trajectories);
+        Assert.True(mine.CanRead);
+    }
+
     // ---- R4: what a writer has flushed can be read while it is still writing ----
 
     [Fact]

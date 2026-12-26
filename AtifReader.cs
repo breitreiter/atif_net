@@ -13,7 +13,8 @@ public sealed class AtifReader : IDisposable
     const string CurrentVersion = "ATIF-v2.0";
 
     readonly StreamReader _reader;
-    readonly Stream _unzipped;
+    // The gzip wrapper this reader made, if it made one. A caller's own GZipStream is the caller's.
+    readonly GZipStream? _unzipper;
     readonly List<Finding> _findings = [];
     string? _line;
     int _lineNumber;
@@ -30,8 +31,8 @@ public sealed class AtifReader : IDisposable
 
     public AtifReader(Stream stream, bool leaveOpen = false)
     {
-        _unzipped = Unzipped(stream, leaveOpen);
-        _reader = new StreamReader(_unzipped, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), detectEncodingFromByteOrderMarks: false, leaveOpen: leaveOpen);
+        _unzipper = Unzipper(stream, leaveOpen);
+        _reader = new StreamReader(_unzipper ?? stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), detectEncodingFromByteOrderMarks: false, leaveOpen: leaveOpen);
 
         // Whoever called has nothing to dispose if this throws, so what was opened is closed here.
         try
@@ -124,8 +125,8 @@ public sealed class AtifReader : IDisposable
     public void Dispose()
     {
         _reader.Dispose();
-        // A gzip wrapper is ours to close even when the stream under it is the caller's.
-        if (_unzipped is GZipStream) _unzipped.Dispose();
+        // Ours to close even when the stream under it is the caller's, which it then leaves open.
+        _unzipper?.Dispose();
     }
 
     JsonDocument? Parse(string line, int number, bool last)
@@ -165,12 +166,12 @@ public sealed class AtifReader : IDisposable
     }
 
     // gzip is told by its first two bytes, which needs a stream that can go back: a pipe is read as it is.
-    static Stream Unzipped(Stream stream, bool leaveOpen)
+    static GZipStream? Unzipper(Stream stream, bool leaveOpen)
     {
-        if (!stream.CanSeek) return stream;
+        if (!stream.CanSeek) return null;
         var start = stream.Position;
         int a = stream.ReadByte(), b = stream.ReadByte();
         stream.Position = start;
-        return a == 0x1f && b == 0x8b ? new GZipStream(stream, CompressionMode.Decompress, leaveOpen) : stream;
+        return a == 0x1f && b == 0x8b ? new GZipStream(stream, CompressionMode.Decompress, leaveOpen) : null;
     }
 }
